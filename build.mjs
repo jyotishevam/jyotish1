@@ -13,3 +13,12 @@ writeFileSync('dist/cities.json',JSON.stringify(cities.cityMapping.filter(c=>c.t
 cpSync('node_modules/@fontsource/noto-sans-symbols/files/noto-sans-symbols-symbols-400-normal.woff2','dist/signs.woff2')
 cpSync('node_modules/@fontsource/noto-sans-symbols/LICENSE','dist/signs-license.txt')
 await build({entryPoints:['qrcode'],bundle:true,platform:'browser',format:'esm',outfile:'dist/qr.js',minify:true})
+
+// Refresh the entry files together when switching deployments on returning devices.
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+const html=readFileSync('dist/index.html','utf8')
+writeFileSync('dist/index.html',html.replace(/(src|href)="([a-z]+\.(?:css|js))"/g,(_,attr,file)=>{
+ const version=createHash('sha256').update(readFileSync('dist/'+file)).digest('hex').slice(0,12)
+ return attr+'="'+file+'?v='+version+'"'
+}))

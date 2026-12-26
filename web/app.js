@@ -134,7 +134,18 @@ async function account(){
 $('#policy').onclick=()=>show('<h2>'+t('Privacy & terms|गोपनीयता और शर्तें')+'</h2><p>'+t('Signed-in requests are stored in Supabase for the practice to prepare your consultation and contact you. Optional birth profiles are saved separately for form filling. Delete them under My birth profile. Free chart entries stay on this device. Only include your own details. Payment references are reviewed by the administrator. Verified references and amounts are retained separately to prevent reuse. Never send identity documents, account credentials, PINs or OTPs. You can delete a request from your account. Preview forms send no data.|साइन इन के बाद अनुरोध Supabase में सहेजे जाते हैं ताकि संस्थान परामर्श तैयार कर सके और आपसे संपर्क कर सके। वैकल्पिक जन्म विवरण अलग सहेजे जाते हैं। इन्हें मेरा जन्म विवरण में हटा सकते हैं। निःशुल्क कुंडली की जानकारी इसी डिवाइस पर रहती है। केवल अपना विवरण दें। व्यवस्थापक भुगतान संदर्भ जाँचते हैं। दोबारा इस्तेमाल रोकने के लिए सत्यापित संदर्भ और राशि अलग रखे जाते हैं। पहचान पत्र, पिन, पासवर्ड या ओटीपी न भेजें। अपने खाते से अनुरोध हटा सकते हैं। पूर्वावलोकन में कोई जानकारी नहीं भेजी जाती।')+'</p><p>'+t('A request is not a confirmed appointment. Confirm the price, delivery date and cancellation terms before paying. Spiritual guidance does not guarantee outcomes or replace professional advice.|अनुरोध करने से समय निश्चित नहीं होता। भुगतान से पहले शुल्क, तारीख और रद्द करने की शर्तें जाँचें। आध्यात्मिक मार्गदर्शन परिणाम की गारंटी या पेशेवर सलाह का विकल्प नहीं है।')+'</p>')
 $('#lang').onclick=()=>{hi=!hi;localStorage.language=hi?'hi':'en';paint()}
 $('#menu').onclick=()=>$('#menu').setAttribute('aria-expanded',$('#nav').classList.toggle('open'))
-$('#nav').onclick=()=>{$('#nav').classList.remove('open');$('#menu').setAttribute('aria-expanded','false')}
+function closeNavigation(){
+ $('#nav').classList.remove('open')
+ $('#menu').setAttribute('aria-expanded','false')
+}
+$('#nav').onclick=closeNavigation
+document.addEventListener('click',e=>{
+ if($('#nav').classList.contains('open')&&!e.target.closest('#menu,#nav'))closeNavigation()
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('#nav').classList.contains('open')){closeNavigation();$('#menu').focus()}
+})
+matchMedia('(max-width:960px)').addEventListener('change',closeNavigation)
 $('#book').onclick=()=>start(1);$('#ask').onclick=()=>start(0);$('#account').onclick=account;$('#close').onclick=()=>dialog.close()
 dialog.onclose=()=>box.replaceChildren()
 paint()
