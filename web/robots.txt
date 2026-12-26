@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jyotishparamvidya.vercel.app/sitemap.xml

@@ -22,3 +22,9 @@ writeFileSync('dist/index.html',html.replace(/(src|href)="([a-z]+\.(?:css|js))"/
  const version=createHash('sha256').update(readFileSync('dist/'+file)).digest('hex').slice(0,12)
  return attr+'="'+file+'?v='+version+'"'
 }))
+
+// Include the default copy in the HTML response for non-JavaScript clients.
+const rendered=readFileSync('dist/index.html','utf8').replace(/(data-t="([^"|]+)\|[^"]*">)(?=<\/)/g,'$1$2')
+const token=process.env.GOOGLE_SITE_VERIFICATION?.trim()
+if(token&&!/^[a-zA-Z0-9_-]+$/.test(token)) throw Error('Expected only the Google verification token')
+writeFileSync('dist/index.html',token?rendered.replace('</head>','<meta name="google-site-verification" content="'+token+'"></head>'):rendered)

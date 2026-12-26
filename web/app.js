@@ -1,6 +1,15 @@
 import {checkout} from './checkout.js'
 const $=s=>document.querySelector(s), dialog=$('dialog'), box=$('#inside')
-let googleReady=false
+let googleReady=null
+async function checkGoogle(){
+ try{
+ const settings=await fetch(config.url+'/auth/v1/settings',{headers:{apikey:config.key},signal:AbortSignal.timeout(6000)})
+ googleReady=settings.ok?(await settings.json()).external?.google===true:null
+ }catch{googleReady=null}
+ const label=$('#googleState')
+ if(label)label.textContent=googleReady===false?t('Google sign-in is awaiting activation. Please use email for now.|Google साइन इन अभी सक्रिय नहीं है। अभी ईमेल का उपयोग करें।'):''
+ return googleReady
+}
 let hi=localStorage.language==='hi', db, user, topic=0, service=1
 const t=s=>s.split('|')[+hi]||s.split('|')[0]
 const areas=[
@@ -36,14 +45,25 @@ async function registerCustomer(dataIn){
  return db.auth.signInWithPassword(dataIn)
 }
 function login(booking=false,adminMode=false){
- show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('New customer accounts open immediately. Use your own email and a password.|नया ग्राहक खाता तुरंत खुलता है। अपना ईमेल और पासवर्ड डालें।')+'</p><button id="google" class="outline" '+(!googleReady?'hidden':'')+'>'+t('Continue with Google|Google से आगे बढ़ें')+'</button><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
+ show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('New customer accounts open immediately. Use your own email and a password.|नया ग्राहक खाता तुरंत खुलता है। अपना ईमेल और पासवर्ड डालें।')+'</p><button type="button" id="google" class="outline" aria-describedby="googleState"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285f4" d="M22.6 12.24c0-.78-.07-1.53-.2-2.24H12v4.24h5.94a5.1 5.1 0 0 1-2.21 3.33v2.76h3.58c2.09-1.92 3.29-4.75 3.29-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.31-2.67l-3.58-2.76A6.63 6.63 0 0 1 5.76 14.1H2.08v2.85A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.76 14.1a6.6 6.6 0 0 1 0-4.2V7.05H2.08a11 11 0 0 0 0 9.9Z"/><path fill="#ea4335" d="M12 5.35c1.69 0 3.2.58 4.4 1.72l3.27-3.26A11 11 0 0 0 2.08 7.05L5.76 9.9A6.63 6.63 0 0 1 12 5.35Z"/></svg>'+t('Sign in with Google|Google से साइन इन करें')+'</button><small id="googleState" role="status"></small><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
  if(adminMode)$('#inside p').textContent=t('Admin access requires a verified practice email.|व्यवस्थापक के लिए संस्थान का सत्यापित ईमेल आवश्यक है।')
  $('#preview').onclick=form
- $('#google').onclick=async()=>{
- if(adminMode)sessionStorage.adminReturn='1';else sessionStorage.removeItem('adminReturn')
- if(booking)sessionStorage.selection=JSON.stringify([topic,service]);else sessionStorage.removeItem('selection')
- const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}})
- if(error)$('#msg').textContent=t('Could not sign in. Please retry.|साइन इन नहीं हो सका। फिर प्रयास करें।')
+ const google=$('#google'),state=$('#googleState')
+ if(googleReady!==true)checkGoogle()
+ google.onclick=async()=>{
+ google.disabled=true
+ state.textContent=t('Connecting…|संपर्क हो रहा है…')
+ try{
+ const ok=await checkGoogle()
+ if(!google.isConnected||ok===false)return
+ if(!ok||!db)throw Error()
+ sessionStorage.googleFlow=JSON.stringify({adminMode,booking,topic,service,started:Date.now()})
+ const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{prompt:'select_account'}}})
+ if(error)throw error
+ }catch{
+ sessionStorage.removeItem('googleFlow')
+ state.textContent=t('Unable to connect. Retry or use email.|कनेक्शन नहीं हुआ। फिर प्रयास करें या ईमेल से साइन इन करें।')
+ }finally{google.disabled=false}
  }
  const f=$('#auth'),msg=$('#msg')
  f.onsubmit=async ev=>{
@@ -153,12 +173,16 @@ for(let i=0;i<320;i++){let s=document.createElement('i');s.style.cssText='width:
 if(window.config?.url&&config.key){
  const {createClient}=await import('./supabase.js')
  db=createClient(config.url,config.key,{auth:{flowType:'pkce'}})
+ const returning=new URLSearchParams(location.search).has('code')||/[?#&]error=/.test(location.href)
  const {data}=await db.auth.getSession();user=data.session?.user;paint()
- if(location.hash==='#admin'||(user&&sessionStorage.adminReturn)){sessionStorage.removeItem('adminReturn');desk.admin()}
- try {
-   const settings=await fetch(config.url+'/auth/v1/settings',{headers:{apikey:config.key},signal:AbortSignal.timeout(7000)})
-   googleReady=settings.ok && (await settings.json()).external?.google===true
-   if(googleReady && document.querySelector('#google')) $('#google').hidden=false
- } catch {googleReady=false}
- if(user&&sessionStorage.selection){[topic,service]=JSON.parse(sessionStorage.selection);sessionStorage.removeItem('selection');form()}
+ checkGoogle()
+ let flow
+ try{flow=JSON.parse(sessionStorage.googleFlow||'null')}catch{}
+ sessionStorage.removeItem('googleFlow')
+ if(returning&&flow&&Date.now()-flow.started<900000){
+ if(!user){login(false,flow.adminMode);$('#msg').textContent=t('Sign-in was cancelled or failed. Please retry.|साइन इन रद्द हुआ या विफल रहा। फिर प्रयास करें।')}
+ else if(flow.adminMode)desk.admin()
+ else if(flow.booking){topic=flow.topic;service=flow.service;form()}
+ else account()
+ }else if(location.hash==='#admin')desk.admin()
 }
