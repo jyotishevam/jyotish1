@@ -7,7 +7,7 @@ const star='<path fill="#ffedc2" d="M0 -15Q1 -1 10 0Q1 1 0 15Q-1 1 -10 0Q-1 -1 0
 if(!still&&!sessionStorage.arrived&&!location.hash&&!location.search){
  const overlay=document.createElement('div')
  overlay.id='arrival'
- overlay.innerHTML='<svg viewBox="-150 -150 300 300"><g class="burst">'+many(8,i=>'<g transform="rotate('+45*i+')"><path d="M0 0L14 -50L0 -84L42 -101"/><g transform="translate(0 -84)">'+star+'</g></g>')+'</g><g class="halo">'+circle(80)+circle(91)+circle(106)+'</g><g transform="translate(-32 -29)" class="seal">'+q('.brand svg').innerHTML+'</g><g class="spark">'+star+'</g></svg><button>'+ (localStorage.language==='hi'?'आगे बढ़ें':'Skip intro')+' →</button>'
+ overlay.innerHTML='<svg viewBox="-150 -150 300 300"><g class="burst">'+many(8,i=>'<g transform="rotate('+45*i+')"><path d="M0 0L14 -50L0 -84L42 -101"/><g transform="translate(0 -84)">'+star+'</g></g>')+'</g><g class="halo">'+circle(80)+circle(91)+circle(106)+'</g><g transform="translate(-32 -29)" class="seal">'+q('.brand svg').innerHTML+'</g><g class="spark">'+star+'</g></svg><button>'+ (document.documentElement.lang==='hi'?'आगे बढ़ें':'Skip intro')+' →</button>'
  document.body.append(overlay)
  const skip=()=>{overlay.remove();sessionStorage.arrived='1';['pointerdown','keydown','wheel'].forEach(e=>window.removeEventListener(e,skip,true))}
  ;['pointerdown','keydown','wheel'].forEach(e=>window.addEventListener(e,skip,true))

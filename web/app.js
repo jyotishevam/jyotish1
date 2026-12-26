@@ -10,7 +10,7 @@ async function checkGoogle(){
  if(label)label.textContent=googleReady===false?t('Google sign-in is awaiting activation. Please use email for now.|Google साइन इन अभी सक्रिय नहीं है। अभी ईमेल का उपयोग करें।'):''
  return googleReady
 }
-let hi=localStorage.language==='hi', db, user, topic=0, service=1
+let hi=document.documentElement.lang==='hi', db, user, topic=0, service=1
 const t=s=>s.split('|')[+hi]||s.split('|')[0]
 const areas=[
 ['Jyotish|ज्योतिष','Explore your birth chart and current dasha in the context of a question about work, family or a life transition.|काम, परिवार या जीवन में बदलाव के किसी प्रश्न पर अपनी कुंडली और वर्तमान दशा की चर्चा करें।','<circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="6"/><path d="M24 6L28 15L37 11L33 20L42 24L33 28L37 37L28 33L24 42L20 33L11 37L15 28L6 24L15 20L11 11L20 15Z"/>'],
@@ -25,6 +25,8 @@ function paint(){
  document.querySelectorAll('[data-t]').forEach(el=>el.textContent=t(el.dataset.t))
  $('.brand span').innerHTML+='<small>'+t('Soch Sansthan|सोच संस्थान')+'</small>'
  $('#lang').textContent=hi?'English':'हिन्दी'
+ $('#lang').href=hi?'/':'/hi.html'
+ $('#lang').lang=hi?'en':'hi'
  $('#account span').textContent=user?t('Account|खाता'):t('Sign in|साइन इन')
  $('#topics').innerHTML=areas.map(a=>'<button><svg viewBox="0 0 48 48">'+a[2]+'</svg>'+t(a[0])+'</button>').join('')
  $('#plans').innerHTML=plans.map((a,i)=>'<article><b>'+a[1]+'</b><h3>'+t(a[0])+'</h3><p>'+t(a[2])+'</p><button class="'+(i===1?'gold':'outline')+'">'+t('Choose consultation|परामर्श चुनें')+'</button></article>').join('')
@@ -152,7 +154,17 @@ async function account(){
  if(data)desk.records(list,data)
 }
 $('#policy').onclick=()=>show('<h2>'+t('Privacy & terms|गोपनीयता और शर्तें')+'</h2><p>'+t('Signed-in requests are stored in Supabase for the practice to prepare your consultation and contact you. Optional birth profiles are saved separately for form filling. Delete them under My birth profile. Free chart entries stay on this device. Only include your own details. Payment references are reviewed by the administrator. Verified references and amounts are retained separately to prevent reuse. Never send identity documents, account credentials, PINs or OTPs. You can delete a request from your account. Preview forms send no data.|साइन इन के बाद अनुरोध Supabase में सहेजे जाते हैं ताकि संस्थान परामर्श तैयार कर सके और आपसे संपर्क कर सके। वैकल्पिक जन्म विवरण अलग सहेजे जाते हैं। इन्हें मेरा जन्म विवरण में हटा सकते हैं। निःशुल्क कुंडली की जानकारी इसी डिवाइस पर रहती है। केवल अपना विवरण दें। व्यवस्थापक भुगतान संदर्भ जाँचते हैं। दोबारा इस्तेमाल रोकने के लिए सत्यापित संदर्भ और राशि अलग रखे जाते हैं। पहचान पत्र, पिन, पासवर्ड या ओटीपी न भेजें। अपने खाते से अनुरोध हटा सकते हैं। पूर्वावलोकन में कोई जानकारी नहीं भेजी जाती।')+'</p><p>'+t('A request is not a confirmed appointment. Confirm the price, delivery date and cancellation terms before paying. Spiritual guidance does not guarantee outcomes or replace professional advice.|अनुरोध करने से समय निश्चित नहीं होता। भुगतान से पहले शुल्क, तारीख और रद्द करने की शर्तें जाँचें। आध्यात्मिक मार्गदर्शन परिणाम की गारंटी या पेशेवर सलाह का विकल्प नहीं है।')+'</p>')
-$('#lang').onclick=()=>{hi=!hi;localStorage.language=hi?'hi':'en';paint()}
+$('#lang').onclick=e=>{
+ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
+ e.preventDefault()
+ history.replaceState(history.state,'',$('#lang').pathname+location.search+location.hash)
+ hi=!hi
+ paint()
+ const url=document.querySelector('link[hreflang="'+(hi?'hi':'en')+'"]').href
+ $('link[rel=canonical]').href=url
+ $('meta[property="og:url"]').content=url
+ document.title=hi?'पं. ए. के. मिश्रा – वैदिक ज्योतिष और वास्तु | पराविद्या सोच संस्थान':'Pandit A.K. Mishra – Vedic Astrology & Vastu | Paravidya Soch Sansthan'
+}
 $('#menu').onclick=()=>$('#menu').setAttribute('aria-expanded',$('#nav').classList.toggle('open'))
 function closeNavigation(){
  $('#nav').classList.remove('open')

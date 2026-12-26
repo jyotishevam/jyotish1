@@ -23,8 +23,24 @@ writeFileSync('dist/index.html',html.replace(/(src|href)="([a-z]+\.(?:css|js))"/
  return attr+'="'+file+'?v='+version+'"'
 }))
 
-// Include the default copy in the HTML response for non-JavaScript clients.
-const rendered=readFileSync('dist/index.html','utf8').replace(/(data-t="([^"|]+)\|[^"]*">)(?=<\/)/g,'$1$2')
+// Render each language before JavaScript loads, including matching canonical URLs.
 const token=process.env.GOOGLE_SITE_VERIFICATION?.trim()
 if(token&&!/^[a-zA-Z0-9_-]+$/.test(token)) throw Error('Expected only the Google verification token')
-writeFileSync('dist/index.html',token?rendered.replace('</head>','<meta name="google-site-verification" content="'+token+'"></head>'):rendered)
+const template=readFileSync('dist/index.html','utf8')
+for(const language of ['en','hi']){
+ const hindi=language==='hi'
+ let page=template.replace(/(data-t="([^"|]+)\|([^"]+)">)(?=<\/)/g,(_,attr,en,hi)=>attr+(hindi?hi:en))
+ if(token)page=page.replace('</head>','<meta name="google-site-verification" content="'+token+'"></head>')
+ if(hindi){
+ const title='पं. ए. के. मिश्रा – वैदिक ज्योतिष और वास्तु | पराविद्या सोच संस्थान'
+ const description='अपनी जन्म कुंडली देखें। पं. ए. के. मिश्रा से ज्योतिष, वास्तु, अंक ज्योतिष, रत्न विज्ञान और ध्यान पर हिंदी या अंग्रेज़ी में परामर्श लें।'
+ page=page.replace('<html lang="en">','<html lang="hi">')
+ .replace(/<title>.*?<\/title>/,'<title>'+title+'</title>')
+ .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]+"/g,'$1'+description+'"')
+ .replace(/(<meta property="og:title" content=")[^"]+"/,'$1'+title+'"')
+ .replace(/((?:rel="canonical" href|property="og:url" content)="[^"]+\/")/g,match=>match.slice(0,-1)+'hi.html"')
+ .replace('<a id="lang" lang="hi" href="/hi.html">हिन्दी</a>','<a id="lang" lang="en" href="/">English</a>')
+ .replace('alt="Pa. A.K. Mishra"','alt="पं. ए. के. मिश्रा"')
+ }
+ writeFileSync(hindi?'dist/hi.html':'dist/index.html',page)
+}
