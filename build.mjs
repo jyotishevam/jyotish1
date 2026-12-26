@@ -12,3 +12,4 @@ import cities from 'city-timezones'
 writeFileSync('dist/cities.json',JSON.stringify(cities.cityMapping.filter(c=>c.timezone&&c.city).map(c=>[[c.city,c.province,c.country].filter(Boolean).join(', '),c.lat,c.lng,c.timezone])))
 cpSync('node_modules/@fontsource/noto-sans-symbols/files/noto-sans-symbols-symbols-400-normal.woff2','dist/signs.woff2')
 cpSync('node_modules/@fontsource/noto-sans-symbols/LICENSE','dist/signs-license.txt')
+await build({entryPoints:['qrcode'],bundle:true,platform:'browser',format:'esm',outfile:'dist/qr.js',minify:true})

@@ -1,0 +1,26 @@
+.desk,.ticket,.answer,.payment{overflow-wrap:anywhere;min-width:0}
+.desk h2{font-size:clamp(31px,5vw,42px);margin-bottom:14px}
+.desk h3{margin:8px 0 14px;font-size:28px}
+.desk small,.ticket small{color:#bac0de;display:block;margin:10px 0}
+.ticket,.payment,.answer,.question{display:grid;gap:7px;background:linear-gradient(138deg,#20243f,#0c1027);border:1px solid #ecbe8852;border-radius:15px;padding:18px;margin:12px 0;text-align:left;width:100%;justify-content:stretch}
+.ticket:hover{border-color:var(--g)}
+.ticket small,.answer p,.desk p:empty{margin:0}
+.desk p:empty{display:none}
+.ticket b,.answer small,.minor{color:var(--g)}
+.ticket b,.minor{font-size:14px}
+.snippet{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#d4d7ea;min-width:0}
+.ticket{grid-template-columns:minmax(0,1fr)}
+.payment{justify-items:center;text-align:center;gap:8px}
+.payment canvas{width:min(100%,218px);height:auto;border-radius:8px}
+.payment strong{font-size:19px}
+.payment span{user-select:all;font-size:15px}
+.payment a,.dial-now{display:block;text-align:center}
+.minor{display:block;margin:6px auto;padding:10px 6px;text-decoration:underline;text-underline-offset:4px}
+.question,.answer p{white-space:pre-wrap}
+.desk .question{display:block;max-height:160px;overflow:auto}
+.desk input,.desk textarea{color:white}
+.entry{border-bottom:1px solid var(--line)}
+.filters{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center}.filters input{grid-column:1/-1}.filters .gold{margin:4px 0 0;padding:10px 14px}
+.desk [role=status]:not(:empty){margin:12px 0}
+footer #admin{color:var(--g)}
+@media(max-width:460px){.desk .question,.payment,.ticket{padding:12px}.desk h2{margin-top:15px}.desk .gold{padding:12px 10px}}
