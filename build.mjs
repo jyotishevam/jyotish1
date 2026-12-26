@@ -7,3 +7,8 @@ if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url))throw Error('Invalid project
 if(key && !key.startsWith('sb_publishable_')) throw Error('Only a Supabase publishable key is allowed')
 writeFileSync('dist/config.js','window.config='+JSON.stringify({url,key}))
 await build({entryPoints:['@supabase/supabase-js'],bundle:true,platform:'browser',format:'esm',outfile:'dist/supabase.js',minify:true})
+await build({entryPoints:['src/cosmos.js'],bundle:true,format:'esm',splitting:true,outdir:'dist',minify:true,define:{'process.env.NODE_ENV':'"production"'},target:'es2022'})
+import cities from 'city-timezones'
+writeFileSync('dist/cities.json',JSON.stringify(cities.cityMapping.filter(c=>c.timezone&&c.city).map(c=>[[c.city,c.province,c.country].filter(Boolean).join(', '),c.lat,c.lng,c.timezone])))
+cpSync('node_modules/@fontsource/noto-sans-symbols/files/noto-sans-symbols-symbols-400-normal.woff2','dist/signs.woff2')
+cpSync('node_modules/@fontsource/noto-sans-symbols/LICENSE','dist/signs-license.txt')

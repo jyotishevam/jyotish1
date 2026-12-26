@@ -22,19 +22,74 @@ function paint(){
  document.querySelectorAll('#plans button').forEach((b,i)=>b.onclick=()=>start(i))
 }
 function show(html){box.innerHTML=html;if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
-function start(i){service=i;if(i===2)topic=0;user?form():login()}
-function login(){
- show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('Use your Google account to submit and track a private consultation request.|निजी परामर्श का अनुरोध भेजने और उसकी स्थिति देखने के लिए अपने Google खाते का उपयोग करें।')+'</p><button id="google" class="gold" '+(!googleReady?'disabled':'')+'>'+t('Continue with Google|Google से आगे बढ़ें')+'</button><p class="notice" id="msg">'+(!googleReady?t('Private preview. Google sign-in is not connected. Use sample details only. Nothing is submitted.|निजी पूर्वावलोकन। Google साइन इन अभी उपलब्ध नहीं है। केवल उदाहरण भरें। कुछ भी भेजा नहीं जाएगा।'):'')+'</p><button class="outline" id="preview">'+t('Preview the form|फ़ॉर्म देखें')+'</button>')
+function start(i){service=i;if(i===2)topic=0;user?form():login(true)}
+function login(booking=false){
+ show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('Save your birth details or manage your consultations.|जन्म विवरण सहेजें या अपने परामर्श अनुरोध देखें।')+'</p><button id="google" class="outline" '+(!googleReady?'hidden':'')+'>'+t('Continue with Google|Google से आगे बढ़ें')+'</button><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
  $('#preview').onclick=form
- $('#google').onclick=async()=>{sessionStorage.selection=JSON.stringify([topic,service]);const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}});if(error)$('#msg').textContent=t('Could not sign in. Please retry.|साइन इन नहीं हो सका। फिर प्रयास करें।')}
+ $('#google').onclick=async()=>{
+ if(booking)sessionStorage.selection=JSON.stringify([topic,service]);else sessionStorage.removeItem('selection')
+ const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}})
+ if(error)$('#msg').textContent=t('Could not sign in. Please retry.|साइन इन नहीं हो सका। फिर प्रयास करें।')
+ }
+ const f=$('#auth'),msg=$('#msg')
+ f.onsubmit=async ev=>{
+ ev.preventDefault()
+ const register=ev.submitter?.value==='register'
+ const dataIn=Object.fromEntries(new FormData(f))
+ const buttons=f.querySelectorAll('button')
+ buttons.forEach(b=>b.disabled=true)
+ msg.textContent=t('Connecting…|संपर्क हो रहा है…')
+ try{
+ const {data,error}=register?await db.auth.signUp({...dataIn,options:{emailRedirectTo:location.origin+'/'}}):await db.auth.signInWithPassword(dataIn)
+ if(error){msg.textContent=error.status===429?t('Too many attempts. Try later.|अधिक प्रयास। बाद में कोशिश करें।'):register?t('Registration unavailable. Check the address or sign in if already registered.|पंजीकरण नहीं हुआ। ईमेल जाँचें या पुराने खाते से साइन इन करें।'):t('Check your email, password and email confirmation.|ईमेल, पासवर्ड और ईमेल की पुष्टि जाँचें।');return}
+ if(!data.session){msg.textContent=t('Check your inbox to confirm your email, then sign in here.|ईमेल में पुष्टि लिंक खोलें और फिर यहाँ साइन इन करें।');return}
+ user=data.session.user;paint()
+ if(f.isConnected)booking?form():account()
+ }catch{msg.textContent=t('Connection failed. Please try again.|कनेक्शन विफल। फिर प्रयास करें।')}
+ finally{buttons.forEach(b=>b.disabled=false)}
+ }
+}
+async function getProfile(){
+ return db.from('birth_profiles').select('full_name,dob,birth_time,birth_place,phone,language').eq('user_id',user.id).maybeSingle()
+}
+function populate(e,data){
+ for(const [key,v] of Object.entries(data||{}))if(v&&e[key])e[key].value=key==='birth_time'?v.slice(0,5):v
+}
+async function profile(){
+ show('<h2>'+t('Birth profile|जन्म विवरण')+'</h2><p class="busy" id="wait">'+t('Loading…|लोड हो रहा है…')+'</p>')
+ const wait=$('#wait'),{data,error}=await getProfile()
+ if(!wait.isConnected)return
+ if(error){wait.textContent=t('Unable to load. Please retry.|लोड नहीं हुआ। फिर प्रयास करें।');return}
+ const field=(name,title,type='text',attrs='')=>'<label>'+t(title)+'<input name="'+name+'" type="'+type+'" '+attrs+'></label>'
+ show('<h2>'+t('Birth profile|जन्म विवरण')+'</h2><p>'+t('Optional details are saved to your account to fill future requests. Deleting this profile leaves submitted requests intact.|वैकल्पिक जानकारी आपके खाते में सहेजी जाएगी ताकि अगला फ़ॉर्म भरना आसान हो। प्रोफ़ाइल हटाने से पुराने अनुरोध नहीं हटेंगे।')+'</p><form id="profile">'+field('full_name','Full name *|पूरा नाम *','text','required maxlength=100')+field('phone','Mobile with country code|देश कोड सहित मोबाइल','tel','pattern="[+]?[0-9]{7,15}"')+field('dob','Date of birth|जन्म तिथि','date','min=1900-01-01 max='+new Date().toISOString().slice(0,10))+field('birth_time','Birth time|जन्म समय','time')+field('birth_place','City, state and country|शहर, राज्य और देश','text','maxlength=120')+'<label>'+t('Language|भाषा')+'<select name=language><option value=en>English</option><option value=hi>हिन्दी</option></select></label><p role=status id=msg></p><button class=gold>'+t('Save profile|विवरण सहेजें')+'</button></form>'+(data?'<button class=outline id=remove>'+t('Delete profile|विवरण हटाएँ')+'</button>':''))
+ const f=$('#profile'),msg=$('#msg')
+ populate(f.elements,data||{language:hi?'hi':'en',full_name:user.user_metadata?.full_name})
+ async function save(op){
+ f.querySelector('button').disabled=true
+ const {error}=await op.select('user_id').single()
+ if(!f.isConnected)return
+ if(error){msg.textContent=t('Change failed. Please try again.|बदलाव नहीं हुआ। फिर प्रयास करें।');f.querySelector('button').disabled=false;return}
+ account()
+ }
+ f.onsubmit=ev=>{
+ ev.preventDefault()
+ const values=Object.fromEntries(new FormData(f))
+ for(const key in values)values[key]=values[key].trim()||null
+ const table=db.from('birth_profiles')
+ save(data?table.update(values).eq('user_id',user.id):table.insert(values))
+ }
+ if(data)$('#remove').onclick=()=>{if(confirm(t('Delete saved birth profile?|सहेजा जन्म विवरण हटाएँ?')))save(db.from('birth_profiles').delete().eq('user_id',user.id))}
 }
 function form(){
  const field=(name,label,type='text',attrs='')=>'<label>'+t(label)+'<input name="'+name+'" type="'+type+'" '+attrs+'></label>'
  const select=(n,title,items,v)=>'<label>'+t(title)+'<select name="'+n+'">'+items.map((a,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+t(a[0])+(n==='service'?' · '+a[1]:'')+'</option>').join('')+'</select></label>'
  show('<h2>'+t('Consultation details|परामर्श का विवरण')+'</h2><p class="notice">'+(!user?t('Preview only. Use fictional details. No data will be sent or saved.|केवल पूर्वावलोकन। काल्पनिक विवरण भरें। जानकारी भेजी या सहेजी नहीं जाएगी।'):t('We will contact you by email to confirm the fee and timing. No payment today.|शुल्क और समय की पुष्टि ईमेल से होगी। अभी भुगतान नहीं करना है।'))+'</p><form autocomplete="off">'+select('service','Consultation|परामर्श',plans,service)+select('topic','Area of guidance|मार्गदर्शन का क्षेत्र',areas,topic)+field('full_name','Full name *|पूरा नाम *','text','required maxlength=100')+field('email','Email *|ईमेल *','email','required')+field('phone','Mobile with country code (required for calls)|देश कोड सहित मोबाइल (फ़ोन वार्ता के लिए आवश्यक)','tel','pattern="[+]?[0-9]{7,15}" placeholder="+91…"')+'<label>'+t('Preferred language|पसंदीदा भाषा')+'<select name="language"><option value="hi">हिन्दी</option><option value="en">English</option></select></label><p>'+t('Birth details are optional. For a Kundli, include the details you know. Pandit Ji may ask for clarification.|जन्म विवरण वैकल्पिक है। कुंडली के लिए जो विवरण पता हों, उन्हें भरें। पंडित जी आपसे और जानकारी माँग सकते हैं।')+'</p>'+field('dob','Date of birth|जन्म तिथि','date','min="1900-01-01" max="'+new Date().toISOString().slice(0,10)+'"')+field('birth_time','Local time of birth|जन्म का स्थानीय समय','time')+'<label><input type=checkbox id="unknown"> '+t('Birth time unknown|जन्म समय ज्ञात नहीं है')+'</label>'+field('birth_place','Birth city, state and country|जन्म नगर, राज्य और देश','text','maxlength=120')+'<label>'+t('Your question *|आपका प्रश्न *')+'<textarea name="question" required rows="3" maxlength="1000"></textarea></label><label><input type="checkbox" required name="consent"> '+t('I consent to the practice storing these details for my consultation and contacting me about this request. I can delete my request in Account.|मैं परामर्श के लिए इन विवरणों को सहेजने और मुझसे संपर्क करने की सहमति देता/देती हूँ। मैं अपने खाते से अनुरोध हटा सकता/सकती हूँ।')+'</label><p role=status class="notice" id="msg"></p><button class="gold">'+(user?t('Send request|अनुरोध भेजें'):t('Check sample form|नमूना फ़ॉर्म जाँचें'))+'</button></form>')
- const f=$('form'),e=f.elements
+ const f=$('dialog form'),e=f.elements
  e.language.value=hi?'hi':'en'
- if(user){e.email.value=user.email;e.email.readOnly=true;e.full_name.value=user.user_metadata.full_name||''}
+ if(user){e.email.value=user.email;e.email.readOnly=true;e.full_name.value=user.user_metadata.full_name||''
+ let dirty=false
+ f.addEventListener('input',()=>dirty=true)
+ getProfile().then(({data})=>{if(!dirty&&f.isConnected)populate(e,data)})}
  $('#unknown').onchange=ev=>{e.birth_time.disabled=ev.target.checked;e.birth_time.value=''}
  function sync(){e.phone.required=e.service.value==='1';e.topic.disabled=e.service.value==='2';if(e.topic.disabled)e.topic.value='0'}
  e.service.onchange=sync;sync()
@@ -51,7 +106,8 @@ function form(){
 }
 async function account(){
  if(!user)return login()
- show('<h2>'+t('My requests|मेरे अनुरोध')+'</h2><div id="records">…</div><button id="logout" class="outline">'+t('Sign out|साइन आउट')+'</button>')
+ show('<h2>'+t('My requests|मेरे अनुरोध')+'</h2><button class="outline" id="editProfile">'+t('My birth profile|मेरा जन्म विवरण')+'</button><div id="records">…</div><button id="logout" class="outline">'+t('Sign out|साइन आउट')+'</button>')
+ $('#editProfile').onclick=profile
  $('#logout').onclick=async()=>{await db.auth.signOut({scope:'local'});location.replace('/')}
  const list=$('#records'),{data,error}=await db.from('consultations').select('id,created_at,service,status').order('created_at',{ascending:false})
  list.textContent=error?t('Unable to load.|लोड नहीं हुआ।'):data.length?'':t('No requests yet.|अभी कोई अनुरोध नहीं है।')
@@ -61,14 +117,13 @@ async function account(){
  b.onclick=async()=>{if(confirm(t('Permanently delete this request?|यह अनुरोध हमेशा के लिए हटाएँ?'))){const {error}=await db.from('consultations').delete().eq('id',row.id);if(!error)p.remove();else alert(t('Could not delete.|हटा नहीं सके।'))}}
  p.append(b);list.append(p)}
 }
-$('#policy').onclick=()=>show('<h2>'+t('Privacy & terms|गोपनीयता और शर्तें')+'</h2><p>'+t('Signed-in requests are stored in Supabase for the practice to prepare your consultation and contact you. Only include your own details. Never submit identity documents, banking information or passwords. You can delete a request from your account. Preview forms send no data.|साइन इन के बाद अनुरोध Supabase में सहेजे जाते हैं ताकि संस्थान परामर्श तैयार कर सके और आपसे संपर्क कर सके। केवल अपना विवरण दें। पहचान पत्र, बैंक जानकारी या पासवर्ड न भेजें। अपने खाते से अनुरोध हटा सकते हैं। पूर्वावलोकन में कोई जानकारी नहीं भेजी जाती।')+'</p><p>'+t('A request is not a confirmed appointment. Confirm the price, delivery date and cancellation terms before paying. Spiritual guidance does not guarantee outcomes or replace professional advice.|अनुरोध करने से समय निश्चित नहीं होता। भुगतान से पहले शुल्क, तारीख और रद्द करने की शर्तें जाँचें। आध्यात्मिक मार्गदर्शन परिणाम की गारंटी या पेशेवर सलाह का विकल्प नहीं है।')+'</p>')
+$('#policy').onclick=()=>show('<h2>'+t('Privacy & terms|गोपनीयता और शर्तें')+'</h2><p>'+t('Signed-in requests are stored in Supabase for the practice to prepare your consultation and contact you. Optional birth profiles are saved separately for form filling. Delete them under My birth profile. Free chart entries stay on this device. Only include your own details. Never submit identity documents, banking information or passwords. You can delete a request from your account. Preview forms send no data.|साइन इन के बाद अनुरोध Supabase में सहेजे जाते हैं ताकि संस्थान परामर्श तैयार कर सके और आपसे संपर्क कर सके। वैकल्पिक जन्म विवरण अलग सहेजे जाते हैं। इन्हें मेरा जन्म विवरण में हटा सकते हैं। निःशुल्क कुंडली की जानकारी इसी डिवाइस पर रहती है। केवल अपना विवरण दें। पहचान पत्र, बैंक जानकारी या पासवर्ड न भेजें। अपने खाते से अनुरोध हटा सकते हैं। पूर्वावलोकन में कोई जानकारी नहीं भेजी जाती।')+'</p><p>'+t('A request is not a confirmed appointment. Confirm the price, delivery date and cancellation terms before paying. Spiritual guidance does not guarantee outcomes or replace professional advice.|अनुरोध करने से समय निश्चित नहीं होता। भुगतान से पहले शुल्क, तारीख और रद्द करने की शर्तें जाँचें। आध्यात्मिक मार्गदर्शन परिणाम की गारंटी या पेशेवर सलाह का विकल्प नहीं है।')+'</p>')
 $('#lang').onclick=()=>{hi=!hi;localStorage.language=hi?'hi':'en';paint()}
 $('#menu').onclick=()=>$('#menu').setAttribute('aria-expanded',$('#nav').classList.toggle('open'))
 $('#nav').onclick=()=>{$('#nav').classList.remove('open');$('#menu').setAttribute('aria-expanded','false')}
 $('#book').onclick=()=>start(1);$('#ask').onclick=()=>start(0);$('#account').onclick=account;$('#close').onclick=()=>dialog.close()
 dialog.onclose=()=>box.replaceChildren()
-function mark(){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash===(location.hash||'#home')))}
-window.onhashchange=mark;mark();paint()
+paint()
 for(let i=0;i<320;i++){let s=document.createElement('i');s.style.cssText='width:'+(.5+Math.random()*1.6)+'px;aspect-ratio:1;left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;opacity:'+Math.random()*.75+';animation-delay:-'+Math.random()*10+'s';$('#sky').append(s)}
 if(window.config?.url&&config.key){
  const {createClient}=await import('./supabase.js')
@@ -77,7 +132,7 @@ if(window.config?.url&&config.key){
  try {
    const settings=await fetch(config.url+'/auth/v1/settings',{headers:{apikey:config.key},signal:AbortSignal.timeout(7000)})
    googleReady=settings.ok && (await settings.json()).external?.google===true
-   if(googleReady && document.querySelector('#google')) login()
+   if(googleReady && document.querySelector('#google')) $('#google').hidden=false
  } catch {googleReady=false}
  if(user&&sessionStorage.selection){[topic,service]=JSON.parse(sessionStorage.selection);sessionStorage.removeItem('selection');form()}
 }
