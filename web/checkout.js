@@ -149,7 +149,7 @@ export function checkout({t,plans,areas,show,account,login,client,session}){
  const el=screen(r.full_name)
  button(el,t('← Inbox|← सभी अनुरोध'),admin,'minor')
  summary(el,r)
- node(el,'p',[t(areas[r.topic][0]),r.language==='hi'?'हिन्दी':'English',r.email,r.phone,r.dob,r.birth_time,r.birth_place].filter(Boolean).join(' · '))
+ node(el,'p',[t(areas[r.topic][0]),r.language==='hi'?'हिन्दी':'English',r.email,r.email_self_declared?t('Email unverified. Confirm the recipient before sending a report.|ईमेल असत्यापित है। रिपोर्ट भेजने से पहले प्राप्तकर्ता की पुष्टि करें।'):null,r.phone,r.dob,r.birth_time,r.birth_place].filter(Boolean).join(' · '))
  node(el,'strong',t(labels[r.payment])+' · '+status(r))
  if(r.utr)node(el,'p','UTR · '+r.utr,'notice')
  const msg=node(el,'p','','notice');msg.role='status'

@@ -24,8 +24,20 @@ function paint(){
 }
 function show(html){box.innerHTML=html;if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
 function start(i){service=i;if(i===2)topic=0;user?form():login(true)}
+async function registerCustomer(dataIn){
+ const response=await fetch(config.url+'/functions/v1/customer-registration',{
+  method:'POST',headers:{apikey:config.key,'Content-Type':'application/json'},
+  body:JSON.stringify(dataIn),signal:AbortSignal.timeout(20000)
+ })
+ if(!response.ok)return {error:{status:response.status}}
+ const {result}=await response.json()
+ if(result==='verify')return db.auth.signUp({...dataIn,options:{emailRedirectTo:location.origin+'/'}})
+ if(result!=='signin')return {error:{status:503}}
+ return db.auth.signInWithPassword(dataIn)
+}
 function login(booking=false,adminMode=false){
- show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('Save your birth details or manage your consultations.|जन्म विवरण सहेजें या अपने परामर्श अनुरोध देखें।')+'</p><button id="google" class="outline" '+(!googleReady?'hidden':'')+'>'+t('Continue with Google|Google से आगे बढ़ें')+'</button><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
+ show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('New customer accounts open immediately. Use your own email and a password.|नया ग्राहक खाता तुरंत खुलता है। अपना ईमेल और पासवर्ड डालें।')+'</p><button id="google" class="outline" '+(!googleReady?'hidden':'')+'>'+t('Continue with Google|Google से आगे बढ़ें')+'</button><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
+ if(adminMode)$('#inside p').textContent=t('Admin access requires a verified practice email.|व्यवस्थापक के लिए संस्थान का सत्यापित ईमेल आवश्यक है।')
  $('#preview').onclick=form
  $('#google').onclick=async()=>{
  if(adminMode)sessionStorage.adminReturn='1';else sessionStorage.removeItem('adminReturn')
@@ -38,12 +50,13 @@ function login(booking=false,adminMode=false){
  ev.preventDefault()
  const register=ev.submitter?.value==='register'
  const dataIn=Object.fromEntries(new FormData(f))
+ dataIn.email=dataIn.email.trim().toLowerCase()
  const buttons=f.querySelectorAll('button')
  buttons.forEach(b=>b.disabled=true)
  msg.textContent=t('Connecting…|संपर्क हो रहा है…')
  try{
- const {data,error}=register?await db.auth.signUp({...dataIn,options:{emailRedirectTo:location.origin+'/'}}):await db.auth.signInWithPassword(dataIn)
- if(error){msg.textContent=error.status===429?t('Too many attempts. Try later.|अधिक प्रयास। बाद में कोशिश करें।'):register?t('Registration unavailable. Check the address or sign in if already registered.|पंजीकरण नहीं हुआ। ईमेल जाँचें या पुराने खाते से साइन इन करें।'):t('Check your email, password and email confirmation.|ईमेल, पासवर्ड और ईमेल की पुष्टि जाँचें।');return}
+ const {data,error}=register?await registerCustomer(dataIn):await db.auth.signInWithPassword(dataIn)
+ if(error){msg.textContent=error.status===503?t('Registration temporarily unavailable. Please retry.|पंजीकरण अभी उपलब्ध नहीं है। फिर प्रयास करें।'):error.status===429?t('Too many attempts. Try later.|अधिक प्रयास। बाद में कोशिश करें।'):register?t('Registration unavailable. Check the address or sign in if already registered.|पंजीकरण नहीं हुआ। ईमेल जाँचें या पुराने खाते से साइन इन करें।'):t('Check your email, password and email confirmation.|ईमेल, पासवर्ड और ईमेल की पुष्टि जाँचें।');return}
  if(!data.session){msg.textContent=t('Check your inbox to confirm your email, then sign in here.|ईमेल में पुष्टि लिंक खोलें और फिर यहाँ साइन इन करें।');return}
  user=data.session.user;paint()
  if(f.isConnected)adminMode?desk.admin():booking?form():account()

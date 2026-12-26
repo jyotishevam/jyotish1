@@ -14,7 +14,7 @@ if(!still&&!sessionStorage.arrived&&!location.hash&&!location.search){
  setTimeout(skip,3000)
 }
 const art=q('.art')
-art.insertAdjacentHTML('beforeend','<svg class="dial" viewBox="-300 -300 600 600">'+circle(255)+circle(269)+circle(283)+many(180,i=>'<path transform="rotate('+i*2+')" d="M0 -270v'+(i%5?4:10)+'"/>')+many(12,i=>'<g transform="rotate('+i*30+') translate(0 -283)">'+star+'</g>')+'</svg>')
+art.insertAdjacentHTML('beforeend','<svg class="dial" viewBox="-300 -300 600 600"><g class="engravings">'+circle(255)+circle(269)+circle(283)+many(180,i=>'<path transform="rotate('+i*2+')" d="M0 -270v'+(i%5?4:10)+'"/>')+many(12,i=>'<g transform="rotate('+i*30+') translate(0 -283)">'+star+'</g>')+'</g></svg>')
 const weak=navigator.deviceMemory<4||navigator.hardwareConcurrency<4||navigator.connection?.saveData
 const aim=[0,0]
 if(!still){

@@ -20,7 +20,7 @@ h1,:lang(hi) h1{white-space:nowrap;font-size:min(6.65vw,104px);line-height:1.16;
 .art{margin:0 -6% 0 -2%;aspect-ratio:1;display:grid;place-items:center;isolation:isolate}
 .art:after{display:none}.art img{width:84%;filter:saturate(.75) brightness(1.09);animation:none;mask-image:radial-gradient(closest-side,black 91%,transparent 99%)}
 #orrery,.dial{position:absolute;inset:0;width:100%;height:100%;mask-image:radial-gradient(closest-side,black 90%,transparent)}
-.dial{stroke:#ffd59a;stroke-width:.65;opacity:.81;fill:none;mask:none;animation:orbit 120s linear infinite}
+.dial{overflow:hidden;stroke:#ffd59a;stroke-width:.65;opacity:.81;fill:none;mask:none}.dial>.engravings{transform-origin:center;animation:orbit 120s linear infinite}
 .art:before{content:"";position:absolute;inset:9%;box-shadow:0 0 60px #da85584f,0 0 115px #7751eb66;border-radius:50%;z-index:-1}
 .fallback #orrery:after,.fallback #orrery:before{content:"";position:absolute;inset:30% 3%;border-radius:50%;transform:rotate(-24deg);border:1px solid #ffdeab8c}.fallback #orrery:before{transform:rotate(48deg)}
 .buttons .outline{display:flex;align-items:center;gap:10px;background:#080d25aa}.outline svg{width:20px;height:20px}
@@ -91,3 +91,42 @@ dialog label:has(input:valid:not([type=checkbox])[required])::before{content:'âœ
 #sky i{animation-duration:9s}
 @media(max-width:740px){.intro p{text-shadow:0 1px 6px #06091a}.intro h2{font-weight:550}.buttons>*:is(.outline,.gold){min-height:44px}.brand{min-width:0}.intro{background:radial-gradient(ellipse,#08072285,transparent 72%)}}
 @media(max-width:365px){.bar .actions{gap:6px}.brand svg{width:25px}.brand{font-size:19px}.brand small{font-size:7px}.buttons>*:is(.outline,.gold){font-size:12px;padding:10px}}
+/* The sky and orbit effects must never enlarge the page's scrolling area. */
+html{overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{width:100%;max-width:100%;margin:0}
+main{overflow-x:clip}
+.wrap>*,.pair>*,#night>*,#signs>*,#topics>*,.filters>*{min-inline-size:0}
+.bar{position:static}
+#orrery,#sky{contain:paint}
+#orrery canvas{display:block;max-width:100%}
+dialog{overflow-x:hidden;overflow-y:auto;max-inline-size:calc(100% - 18px);overscroll-behavior:contain}
+#inside,.desk,.entry,label{overflow-wrap:anywhere;min-width:0}
+input[type=date],input[type=time]{min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:1120px){
+ .art{margin-inline:-2%}
+ .wrap{width:93%;max-width:calc(100% - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right)))}
+}
+@media(max-width:960px){
+ #menu{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:44px;font-size:22px}
+ nav,#marker{display:none}
+ nav.open{position:absolute;display:flex;inset:100% 0 auto;flex-wrap:wrap;justify-content:center;padding:12px 14px;gap:4px 16px;background:#10142a;max-height:64dvh;overflow:auto}
+ nav a{padding:8px 2px}nav a:before{display:none}
+}
+@media(max-width:740px){
+ .art{width:min(97vw,430px);margin-inline:auto;align-self:center;flex:none;margin-left:0;margin-right:0}
+ .intro h1{font-size:min(13vw,86px)}
+ :lang(hi) .intro h1{font-size:min(11vw,80px)}
+ .intro h2{font-size:min(6.65vw,40px)}
+ .flourish{max-width:100%}
+ .actions{flex-shrink:0;gap:7px}
+ .brand small{letter-spacing:1.2px}
+ .buttons{flex-wrap:wrap}
+}
+@media(max-width:359px){
+ .actions{gap:4px}#account{padding:7px 9px}#account svg{display:block}#account span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .brand{font-size:18px}#lang{font-size:14px}
+ #topics button{font-size:16px;overflow-wrap:anywhere}
+ #signs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #plans article{padding:18px}
+ .eyebrow,.divider{letter-spacing:1px}
+}
