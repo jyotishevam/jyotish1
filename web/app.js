@@ -48,14 +48,18 @@ function loadGoogle(){
  document.head.append(script)
  }).catch(e=>{googleLibrary=null;throw e})
 }
-async function mountGoogle(host,state,done,adminMode){
+async function mountGoogle(host,state,done,adminMode,booking){
  const production='https://jyotishparamvidya.vercel.app'
- if(location.hostname.endsWith('.vercel.app')&&location.origin!==production){
+ // Google Identity Services accepts this exact HTTPS origin. Keep sessions on
+ // that host and transfer only the display language and the public page intent.
+ if(location.origin!==production){
  const link=document.createElement('a')
- link.href=production+(hi?'/hi.html':'/')+(adminMode?'#admin':'#signin')
- link.className='gold'
- link.textContent=t('Continue on the main site for Google sign-in|Google साइन इन के लिए मुख्य साइट खोलें')
+ const next=adminMode?'admin':booking?'book-'+service+'-'+topic:'signin'
+ link.href=production+(hi?'/hi.html':'/')+'#'+next
+ link.className='googleContinue'
+ link.textContent=t('Continue with Google →|Google से आगे बढ़ें →')
  host.replaceChildren(link)
+ state.textContent=t('Continue on jyotishparamvidya.vercel.app to choose your Google account.|Google खाता चुनने के लिए jyotishparamvidya.vercel.app पर आगे बढ़ें।')
  return
  }
  const active=()=>host.isConnected&&dialog.open
@@ -124,7 +128,7 @@ function login(booking=false,adminMode=false){
  finally{button.disabled=false}
  }
  }else $('#preview').onclick=form
- mountGoogle($('#google'),$('#googleState'),()=>adminMode?desk.admin():booking?form():account(),adminMode)
+ mountGoogle($('#google'),$('#googleState'),()=>adminMode?desk.admin():booking?form():account(),adminMode,booking)
  const f=$('#auth'),msg=$('#msg')
  f.onsubmit=async ev=>{
  ev.preventDefault()
@@ -260,4 +264,11 @@ if(window.config?.url&&config.key){
  else account()
  }else if(location.hash==='#admin')desk.admin()
  else if(location.hash==='#signin')account()
+ else{
+ const intent=/^#book-([0-9])-([0-9])$/.exec(location.hash)
+ if(intent&&Number(intent[1])<plans.length&&Number(intent[2])<areas.length){
+ topic=Number(intent[2])
+ start(Number(intent[1]))
+ }
+ }
 }
