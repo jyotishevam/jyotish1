@@ -28,3 +28,9 @@ footer #admin{color:var(--g)}
 #google svg{stroke:none;flex:none}
 #google:hover{background:#edf2ff}
 #googleState:not(:empty){display:block;margin:10px 0 16px;color:#ffda95;font-size:14px}
+#recover{border-top:1px solid var(--line);padding:16px 0;margin-top:18px}
+#recover summary{cursor:pointer;color:var(--g);padding:6px 0}
+#recover small{display:block;color:#ffda95;overflow-wrap:anywhere}
+#recover form{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#recover label{display:grid;gap:4px}
+#google{white-space:normal;max-width:100%}

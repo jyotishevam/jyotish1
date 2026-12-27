@@ -48,8 +48,36 @@ async function registerCustomer(dataIn){
 }
 function login(booking=false,adminMode=false){
  show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('New customer accounts open immediately. Use your own email and a password.|नया ग्राहक खाता तुरंत खुलता है। अपना ईमेल और पासवर्ड डालें।')+'</p><button type="button" id="google" class="outline" aria-describedby="googleState"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285f4" d="M22.6 12.24c0-.78-.07-1.53-.2-2.24H12v4.24h5.94a5.1 5.1 0 0 1-2.21 3.33v2.76h3.58c2.09-1.92 3.29-4.75 3.29-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.31-2.67l-3.58-2.76A6.63 6.63 0 0 1 5.76 14.1H2.08v2.85A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.76 14.1a6.6 6.6 0 0 1 0-4.2V7.05H2.08a11 11 0 0 0 0 9.9Z"/><path fill="#ea4335" d="M12 5.35c1.69 0 3.2.58 4.4 1.72l3.27-3.26A11 11 0 0 0 2.08 7.05L5.76 9.9A6.63 6.63 0 0 1 12 5.35Z"/></svg>'+t('Sign in with Google|Google से साइन इन करें')+'</button><small id="googleState" role="status"></small><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
- if(adminMode)$('#inside p').textContent=t('Admin access requires a verified practice email.|व्यवस्थापक के लिए संस्थान का सत्यापित ईमेल आवश्यक है।')
- $('#preview').onclick=form
+ if(adminMode){
+ $('#inside h2').textContent=t('Admin sign-in|व्यवस्थापक साइन इन')
+ $('#inside p').textContent=t('Admin access requires a verified practice email.|व्यवस्थापक के लिए संस्थान का सत्यापित ईमेल आवश्यक है।')
+ $('#google').lastChild.textContent=t('Admin sign-in with Google|Google से व्यवस्थापक साइन इन')
+ $('#auth [value=register]').remove()
+ $('#preview').remove()
+ $('#msg').insertAdjacentHTML('afterend','<details id="recover"><summary>'+t('Can’t sign in? Use a recovery code|साइन इन नहीं हो रहा? रिकवरी कोड का उपयोग करें')+'</summary><p>'+t('Enter the practice email and code. Open the emailed link in this browser to verify ownership.|संस्थान का ईमेल और कोड भरें। सत्यापन के लिए ईमेल का लिंक इसी ब्राउज़र में खोलें।')+'</p><form><label>'+t('Practice email|संस्थान का ईमेल')+'<input type="email" name="address" autocomplete="email" required maxlength="254"></label><label>'+t('Recovery code|रिकवरी कोड')+'<input type="password" name="pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" maxlength="4" required></label><button class="outline">'+t('Email a sign-in link|ईमेल पर लिंक भेजें')+'</button><small role="status"></small></form></details>')
+ $('#recover form').onsubmit=async e=>{
+ e.preventDefault()
+ const form=e.currentTarget,button=form.querySelector('button'),note=form.querySelector('small')
+ const {address,pin}=Object.fromEntries(new FormData(form))
+ const email=address.trim().toLowerCase()
+ button.disabled=true
+ form.elements.pin.value=''
+ note.textContent=t('Checking…|जाँच जारी है…')
+ try{
+ const check=await db.rpc('practice_recovery_check',{address:email,pin})
+ if(check.error)throw check.error
+ if(!check.data){
+ note.textContent=t('Check the email and code. After five attempts, wait ten minutes.|ईमेल और कोड जाँचें। पाँच प्रयास के बाद दस मिनट रुकें।')
+ return
+ }
+ const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+'/'}})
+ if(error)throw error
+ localStorage.setItem('practiceReturn',String(Date.now()))
+ note.textContent=t('Check your inbox. Open the link on this device in the same browser.|ईमेल देखें। इसी डिवाइस के इसी ब्राउज़र में लिंक खोलें।')
+ }catch{note.textContent=t('Could not send the link. Try again later or use Google.|लिंक नहीं भेज सके। बाद में प्रयास करें या Google चुनें।')}
+ finally{button.disabled=false}
+ }
+ }else $('#preview').onclick=form
  const google=$('#google'),state=$('#googleState')
  if(googleReady!==true)checkGoogle()
  google.onclick=async()=>{
@@ -191,7 +219,12 @@ if(window.config?.url&&config.key){
  let flow
  try{flow=JSON.parse(sessionStorage.googleFlow||'null')}catch{}
  sessionStorage.removeItem('googleFlow')
- if(returning&&flow&&Date.now()-flow.started<900000){
+ const recovery=returning&&!flow&&Date.now()-Number(localStorage.getItem('practiceReturn'))<3600000
+ if(recovery){
+ localStorage.removeItem('practiceReturn')
+ if(user)desk.admin()
+ else{login(false,true);$('#msg').textContent=t('Link invalid or expired. Request a new link.|लिंक अमान्य है या समाप्त हो गया। नया लिंक मँगाएँ।')}
+ }else if(returning&&flow&&Date.now()-flow.started<900000){
  if(!user){login(false,flow.adminMode);$('#msg').textContent=t('Sign-in was cancelled or failed. Please retry.|साइन इन रद्द हुआ या विफल रहा। फिर प्रयास करें।')}
  else if(flow.adminMode)desk.admin()
  else if(flow.booking){topic=flow.topic;service=flow.service;form()}

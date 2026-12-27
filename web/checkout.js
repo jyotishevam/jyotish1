@@ -115,7 +115,7 @@ export function checkout({t,plans,areas,show,account,login,client,session}){
  const check=await client().rpc('practice_admin')
  if(!el.isConnected)return
  msg.className='notice'
- if(!check.data){msg.textContent=check.error?alertText():t('Only the verified practice administrator has access.|केवल सत्यापित व्यवस्थापक को अनुमति है।');return}
+ if(!check.data){msg.textContent=check.error?alertText():t('Only the verified practice administrator has access.|केवल सत्यापित व्यवस्थापक को अनुमति है।');button(el,t('Switch to admin sign-in|व्यवस्थापक खाते से साइन इन करें'),login);return}
  msg.remove()
  const f=node(el,'form','','filters')
  const search=node(f,'input','')
