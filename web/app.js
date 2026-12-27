@@ -64,7 +64,7 @@ async function mountGoogle(host,state,done){
  id.initialize({
  client_id:'190484846881-0a4l38ahm1iotoqq8jvopdkahmluk2m3.apps.googleusercontent.com',
  nonce:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join(''),
- ux_mode:'popup',auto_select:false,
+ ux_mode:'popup',auto_select:false,use_fedcm_for_button:true,
  callback:async({credential})=>{
  if(!active()||!credential)return
  host.replaceChildren()
@@ -79,7 +79,7 @@ async function mountGoogle(host,state,done){
  }
  })
  state.textContent=''
- id.renderButton(host,{theme:'outline',size:'large',text:'signin_with',locale:hi?'hi':'en',width:Math.min(320,host.clientWidth)})
+ id.renderButton(host,{click_listener:()=>{state.textContent=t('Blank Google window? Close it and open this site directly in Chrome, or use email below.|Google की विंडो खाली है? उसे बंद करके साइट सीधे Chrome में खोलें या नीचे ईमेल से साइन इन करें।')},theme:'outline',size:'large',text:'signin_with',locale:hi?'hi':'en',width:Math.min(320,host.clientWidth)})
  setTimeout(()=>{if(active()&&!host.querySelector('iframe')?.getBoundingClientRect().height&&!state.textContent)fail()},10000)
  }catch{fail()}finally{clearTimeout(timer)}
 }
