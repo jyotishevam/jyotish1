@@ -62,7 +62,7 @@ async function mountGoogle(host,state,done){
  const id=await loadGoogle()
  if(!active())return
  id.initialize({
- client_id:'190484846881-subbqgr5gvmlmcaqtahgvojursfupv0m.apps.googleusercontent.com',
+ client_id:'190484846881-0a4l38ahm1iotoqq8jvopdkahmluk2m3.apps.googleusercontent.com',
  nonce:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join(''),
  ux_mode:'popup',auto_select:false,
  callback:async({credential})=>{
