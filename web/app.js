@@ -1,15 +1,5 @@
 import {checkout} from './checkout.js'
 const $=s=>document.querySelector(s), dialog=$('dialog'), box=$('#inside')
-let googleReady=null
-async function checkGoogle(){
- try{
- const settings=await fetch(config.url+'/auth/v1/settings',{headers:{apikey:config.key},signal:AbortSignal.timeout(6000)})
- googleReady=settings.ok?(await settings.json()).external?.google===true:null
- }catch{googleReady=null}
- const label=$('#googleState')
- if(label)label.textContent=googleReady===false?t('Google sign-in is awaiting activation. Please use email for now.|Google साइन इन अभी सक्रिय नहीं है। अभी ईमेल का उपयोग करें।'):''
- return googleReady
-}
 let hi=document.documentElement.lang==='hi', db, user, topic=0, service=1
 const t=s=>s.split('|')[+hi]||s.split('|')[0]
 const areas=[
@@ -79,14 +69,11 @@ function login(booking=false,adminMode=false){
  }
  }else $('#preview').onclick=form
  const google=$('#google'),state=$('#googleState')
- if(googleReady!==true)checkGoogle()
  google.onclick=async()=>{
  google.disabled=true
  state.textContent=t('Connecting…|संपर्क हो रहा है…')
  try{
- const ok=await checkGoogle()
- if(!google.isConnected||ok===false)return
- if(!ok||!db)throw Error()
+ if(!db)throw Error()
  sessionStorage.googleFlow=JSON.stringify({adminMode,booking,topic,service,started:Date.now()})
  const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{prompt:'select_account'}}})
  if(error)throw error
@@ -215,7 +202,6 @@ if(window.config?.url&&config.key){
  db=createClient(config.url,config.key,{auth:{flowType:'pkce'}})
  const returning=new URLSearchParams(location.search).has('code')||/[?#&]error=/.test(location.href)
  const {data}=await db.auth.getSession();user=data.session?.user;paint()
- checkGoogle()
  let flow
  try{flow=JSON.parse(sessionStorage.googleFlow||'null')}catch{}
  sessionStorage.removeItem('googleFlow')
