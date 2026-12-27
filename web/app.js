@@ -36,12 +36,59 @@ async function registerCustomer(dataIn){
  if(result!=='signin')return {error:{status:503}}
  return db.auth.signInWithPassword(dataIn)
 }
+let googleLibrary
+function loadGoogle(){
+ if(window.google?.accounts?.id)return Promise.resolve(window.google.accounts.id)
+ return googleLibrary??=new Promise((resolve,reject)=>{
+ const script=document.createElement('script')
+ script.src='https://accounts.google.com/gsi/client'
+ script.async=true
+ script.onload=()=>window.google?.accounts?.id?resolve(window.google.accounts.id):reject()
+ script.onerror=reject
+ document.head.append(script)
+ }).catch(e=>{googleLibrary=null;throw e})
+}
+async function mountGoogle(host,state,done){
+ const active=()=>host.isConnected&&dialog.open
+ const fail=()=>{
+ if(!active())return
+ state.textContent=t('Google sign-in unavailable. Use email or reopen to retry.|Google साइन इन उपलब्ध नहीं है। ईमेल चुनें या फिर से खोलें।')
+ }
+ state.textContent=t('Loading Google sign-in…|Google साइन इन लोड हो रहा है…')
+ const timer=setTimeout(fail,15000)
+ try{
+ const nonce=crypto.randomUUID()
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nonce))
+ const id=await loadGoogle()
+ if(!active())return
+ id.initialize({
+ client_id:'190484846881-subbqgr5gvmlmcaqtahgvojursfupv0m.apps.googleusercontent.com',
+ nonce:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join(''),
+ ux_mode:'popup',auto_select:false,
+ callback:async({credential})=>{
+ if(!active()||!credential)return
+ host.replaceChildren()
+ state.textContent=t('Signing in…|साइन इन हो रहा है…')
+ try{
+ const {data,error}=await db.auth.signInWithIdToken({provider:'google',token:credential,nonce})
+ if(error||!data.session)throw Error()
+ user=data.session.user
+ paint()
+ if(active())done()
+ }catch{fail()}
+ }
+ })
+ state.textContent=''
+ id.renderButton(host,{theme:'outline',size:'large',text:'signin_with',locale:hi?'hi':'en',width:Math.min(320,host.clientWidth)})
+ setTimeout(()=>{if(active()&&!host.querySelector('iframe')?.getBoundingClientRect().height&&!state.textContent)fail()},10000)
+ }catch{fail()}finally{clearTimeout(timer)}
+}
 function login(booking=false,adminMode=false){
- show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('New customer accounts open immediately. Use your own email and a password.|नया ग्राहक खाता तुरंत खुलता है। अपना ईमेल और पासवर्ड डालें।')+'</p><button type="button" id="google" class="outline" aria-describedby="googleState"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285f4" d="M22.6 12.24c0-.78-.07-1.53-.2-2.24H12v4.24h5.94a5.1 5.1 0 0 1-2.21 3.33v2.76h3.58c2.09-1.92 3.29-4.75 3.29-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.31-2.67l-3.58-2.76A6.63 6.63 0 0 1 5.76 14.1H2.08v2.85A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.76 14.1a6.6 6.6 0 0 1 0-4.2V7.05H2.08a11 11 0 0 0 0 9.9Z"/><path fill="#ea4335" d="M12 5.35c1.69 0 3.2.58 4.4 1.72l3.27-3.26A11 11 0 0 0 2.08 7.05L5.76 9.9A6.63 6.63 0 0 1 12 5.35Z"/></svg>'+t('Sign in with Google|Google से साइन इन करें')+'</button><small id="googleState" role="status"></small><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
+ show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('New customer accounts open immediately. Use your own email and a password.|नया ग्राहक खाता तुरंत खुलता है। अपना ईमेल और पासवर्ड डालें।')+'</p><div id="google"></div><small id="googleState" role="status"></small><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
  if(adminMode){
  $('#inside h2').textContent=t('Admin sign-in|व्यवस्थापक साइन इन')
  $('#inside p').textContent=t('Admin access requires a verified practice email.|व्यवस्थापक के लिए संस्थान का सत्यापित ईमेल आवश्यक है।')
- $('#google').lastChild.textContent=t('Admin sign-in with Google|Google से व्यवस्थापक साइन इन')
+
  $('#auth [value=register]').remove()
  $('#preview').remove()
  $('#msg').insertAdjacentHTML('afterend','<details id="recover"><summary>'+t('Can’t sign in? Use a recovery code|साइन इन नहीं हो रहा? रिकवरी कोड का उपयोग करें')+'</summary><p>'+t('Enter the practice email and code. Open the emailed link in this browser to verify ownership.|संस्थान का ईमेल और कोड भरें। सत्यापन के लिए ईमेल का लिंक इसी ब्राउज़र में खोलें।')+'</p><form><label>'+t('Practice email|संस्थान का ईमेल')+'<input type="email" name="address" autocomplete="email" required maxlength="254"></label><label>'+t('Recovery code|रिकवरी कोड')+'<input type="password" name="pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" maxlength="4" required></label><button class="outline">'+t('Email a sign-in link|ईमेल पर लिंक भेजें')+'</button><small role="status"></small></form></details>')
@@ -68,20 +115,7 @@ function login(booking=false,adminMode=false){
  finally{button.disabled=false}
  }
  }else $('#preview').onclick=form
- const google=$('#google'),state=$('#googleState')
- google.onclick=async()=>{
- google.disabled=true
- state.textContent=t('Connecting…|संपर्क हो रहा है…')
- try{
- if(!db)throw Error()
- sessionStorage.googleFlow=JSON.stringify({adminMode,booking,topic,service,started:Date.now()})
- const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{prompt:'select_account'}}})
- if(error)throw error
- }catch{
- sessionStorage.removeItem('googleFlow')
- state.textContent=t('Unable to connect. Retry or use email.|कनेक्शन नहीं हुआ। फिर प्रयास करें या ईमेल से साइन इन करें।')
- }finally{google.disabled=false}
- }
+ mountGoogle($('#google'),$('#googleState'),()=>adminMode?desk.admin():booking?form():account())
  const f=$('#auth'),msg=$('#msg')
  f.onsubmit=async ev=>{
  ev.preventDefault()

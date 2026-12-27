@@ -24,13 +24,10 @@
 .desk [role=status]:not(:empty){margin:12px 0}
 footer #admin{color:var(--g)}
 @media(max-width:460px){.desk .question,.payment,.ticket{padding:12px}.desk h2{margin-top:15px}.desk .gold{padding:12px 10px}}
-#google{background:#fff;color:#202124;border:1px solid #747775;font:500 16px/1.4 Body,Hindi,sans-serif;padding:12px 18px;gap:12px}
-#google svg{stroke:none;flex:none}
-#google:hover{background:#edf2ff}
 #googleState:not(:empty){display:block;margin:10px 0 16px;color:#ffda95;font-size:14px}
 #recover{border-top:1px solid var(--line);padding:16px 0;margin-top:18px}
 #recover summary{cursor:pointer;color:var(--g);padding:6px 0}
 #recover small{display:block;color:#ffda95;overflow-wrap:anywhere}
 #recover form{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 #recover label{display:grid;gap:4px}
-#google{white-space:normal;max-width:100%}
+#google{width:100%;min-height:44px;margin:12px 0;display:flex;justify-content:center}
