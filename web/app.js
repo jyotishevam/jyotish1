@@ -48,7 +48,16 @@ function loadGoogle(){
  document.head.append(script)
  }).catch(e=>{googleLibrary=null;throw e})
 }
-async function mountGoogle(host,state,done){
+async function mountGoogle(host,state,done,adminMode){
+ const production='https://jyotishparamvidya.vercel.app'
+ if(location.hostname.endsWith('.vercel.app')&&location.origin!==production){
+ const link=document.createElement('a')
+ link.href=production+(hi?'/hi.html':'/')+(adminMode?'#admin':'#signin')
+ link.className='gold'
+ link.textContent=t('Continue on the main site for Google sign-in|Google साइन इन के लिए मुख्य साइट खोलें')
+ host.replaceChildren(link)
+ return
+ }
  const active=()=>host.isConnected&&dialog.open
  const fail=()=>{
  if(!active())return
@@ -115,7 +124,7 @@ function login(booking=false,adminMode=false){
  finally{button.disabled=false}
  }
  }else $('#preview').onclick=form
- mountGoogle($('#google'),$('#googleState'),()=>adminMode?desk.admin():booking?form():account())
+ mountGoogle($('#google'),$('#googleState'),()=>adminMode?desk.admin():booking?form():account(),adminMode)
  const f=$('#auth'),msg=$('#msg')
  f.onsubmit=async ev=>{
  ev.preventDefault()
@@ -250,4 +259,5 @@ if(window.config?.url&&config.key){
  else if(flow.booking){topic=flow.topic;service=flow.service;form()}
  else account()
  }else if(location.hash==='#admin')desk.admin()
+ else if(location.hash==='#signin')account()
 }
