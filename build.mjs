@@ -5,7 +5,8 @@ import defaults from './supabase-public.json' with {type:'json'}
 const {SUPABASE_URL:url=defaults.url,SUPABASE_PUBLISHABLE_KEY:key=defaults.key}=process.env
 if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url))throw Error('Invalid project URL')
 if(key && !key.startsWith('sb_publishable_')) throw Error('Only a Supabase publishable key is allowed')
-writeFileSync('dist/config.js','window.config='+JSON.stringify({url,key}))
+writeFileSync('dist/config.js',`if(location.hostname==='jyotish1-3b3t.vercel.app'){const target=new URL(location.href);target.hostname='jyotishparamvidya.vercel.app';location.replace(target.href)}
+window.config=`+JSON.stringify({url,key}))
 await build({entryPoints:['@supabase/supabase-js'],bundle:true,platform:'browser',format:'esm',outfile:'dist/supabase.js',minify:true})
 await build({entryPoints:['src/cosmos.js'],bundle:true,format:'esm',splitting:true,outdir:'dist',minify:true,define:{'process.env.NODE_ENV':'"production"'},target:'es2022'})
 import cities from 'city-timezones'
