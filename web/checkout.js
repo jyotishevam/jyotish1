@@ -108,6 +108,50 @@ export function checkout({t,plans,areas,show,account,login,client,session}){
  }
  }
  let bucket='all',term='',page=0
+ function passwordSetup(el){
+ const details=node(el,'details','')
+ node(details,'summary',t('Set website password|वेबसाइट पासवर्ड सेट करें'),'minor')
+ const form=node(details,'form','')
+ const email=node(form,'input','')
+ email.type='email';email.readOnly=true;email.autocomplete='username'
+ email.value=session().email;email.setAttribute('aria-label',t('Admin email|व्यवस्थापक ईमेल'))
+ function field(label){
+ const input=node(node(form,'label',t(label)),'input','')
+ input.type='password';input.autocomplete='new-password';input.required=true
+ input.minLength=12;input.maxLength=128
+ return input
+ }
+ const first=field('New website password · 12+ characters|नया वेबसाइट पासवर्ड · कम से कम १२ अक्षर')
+ const second=field('Repeat password|पासवर्ड फिर से लिखें')
+ const submit=node(form,'button',t('Save password|पासवर्ड सहेजें'),'gold')
+ const note=node(form,'small','')
+ note.setAttribute('role','status')
+ details.ontoggle=()=>{if(!details.open){first.value=second.value='';note.textContent=''}}
+ form.onsubmit=async event=>{
+ event.preventDefault()
+ if(submit.disabled)return
+ if(first.value!==second.value){
+ note.textContent=t('Passwords do not match.|पासवर्ड मेल नहीं खाते।')
+ second.focus()
+ return
+ }
+ submit.disabled=true
+ note.textContent=t('Saving…|सहेज रहे हैं…')
+ try{
+ const auth=client().auth
+ const {data,error}=await auth.getUser()
+ if(error||data.user.id!==session().id||data.user.email!==email.value||!form.isConnected)throw Error()
+ const result=await auth.updateUser({password:first.value})
+ if(result.error)throw result.error
+ note.textContent=t('Saved. Next time, sign in with this email and your new website password.|सहेजा गया। अगली बार इसी ईमेल और नए वेबसाइट पासवर्ड से साइन इन करें।')
+ }catch{
+ note.textContent=t('Password not saved. Sign in again and try a different password.|पासवर्ड सहेजा नहीं गया। फिर साइन इन करें और दूसरा पासवर्ड चुनें।')
+ }finally{
+ first.value=second.value=''
+ submit.disabled=false
+ }
+ }
+ }
  async function admin(){
  if(!session()){login();return}
  const el=screen(t('Admin panel|प्रशासन पैनल'))
@@ -117,6 +161,7 @@ export function checkout({t,plans,areas,show,account,login,client,session}){
  msg.className='notice'
  if(!check.data){msg.textContent=check.error?alertText():t('Only the verified practice administrator has access.|केवल सत्यापित व्यवस्थापक को अनुमति है।');button(el,t('Switch to admin sign-in|व्यवस्थापक खाते से साइन इन करें'),login);return}
  msg.remove()
+ passwordSetup(el)
  const f=node(el,'form','','filters')
  const search=node(f,'input','')
  search.placeholder=t('Name, contact, request, UTR or question|नाम, संपर्क, अनुरोध, यूटीआर या प्रश्न')

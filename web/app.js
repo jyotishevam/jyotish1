@@ -1,4 +1,4 @@
-import {checkout} from './checkout.js'
+import {checkout} from './checkout.js?v=admin2'
 const $=s=>document.querySelector(s), dialog=$('dialog'), box=$('#inside')
 let hi=document.documentElement.lang==='hi', db, user, topic=0, service=1
 const t=s=>s.split('|')[+hi]||s.split('|')[0]
@@ -100,7 +100,7 @@ function login(booking=false,adminMode=false){
  show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('New customer accounts open immediately. Use your own email and a password.|नया ग्राहक खाता तुरंत खुलता है। अपना ईमेल और पासवर्ड डालें।')+'</p><div id="google"></div><small id="googleState" role="status"></small><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
  if(adminMode){
  $('#inside h2').textContent=t('Admin sign-in|व्यवस्थापक साइन इन')
- $('#inside p').textContent=t('Admin access requires a verified practice email.|व्यवस्थापक के लिए संस्थान का सत्यापित ईमेल आवश्यक है।')
+ $('#inside p').textContent=t('First time? Use Google or an email recovery link, then choose “Set website password” in the admin panel.|पहली बार Google या ईमेल रिकवरी लिंक से साइन इन करें। फिर पैनल में “वेबसाइट पासवर्ड सेट करें” चुनें।')
 
  $('#auth [value=register]').remove()
  $('#preview').remove()
