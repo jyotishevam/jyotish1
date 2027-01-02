@@ -36,32 +36,52 @@ async function registerCustomer(dataIn){
  if(result!=='signin')return {error:{status:503}}
  return db.auth.signInWithPassword(dataIn)
 }
-function mountGoogle(host,state,done,adminMode,booking){
- const button=document.createElement('button')
- button.type='button'
- button.className='googleContinue'
- button.textContent=t('Continue with Google|Google से साइन इन करें')
- host.replaceChildren(button)
- state.textContent=''
- button.onclick=async()=>{
- button.disabled=true
- state.textContent=t('Connecting to Google…|Google से जुड़ रहे हैं…')
- const flow={started:Date.now(),adminMode,booking,service,topic}
+let googleLibrary
+function loadGoogle(){
+ if(window.google?.accounts?.id)return Promise.resolve(window.google.accounts.id)
+ return googleLibrary??=new Promise((resolve,reject)=>{
+ const script=document.createElement('script')
+ script.src='https://accounts.google.com/gsi/client'
+ script.async=true
+ script.onload=()=>window.google?.accounts?.id?resolve(window.google.accounts.id):reject(Error('Google client unavailable'))
+ script.onerror=()=>{script.remove();reject(Error('Google client unavailable'))}
+ document.head.append(script)
+ }).catch(e=>{googleLibrary=null;throw e})
+}
+async function mountGoogle(host,state,done,adminMode,booking){
+ const active=()=>host.isConnected&&dialog.open
+ const notice=()=>{
+ if(active())state.textContent=t('Google sign-in could not complete. Reopen this dialog to retry, or sign in with email.|Google साइन इन पूरा नहीं हुआ। फिर कोशिश करें या ईमेल से साइन इन करें।')
+ }
+ state.textContent=t('Loading Google sign-in…|Google साइन इन लोड हो रहा है…')
+ const timer=setTimeout(notice,12000)
  try{
- // PKCE begins and ends on the same origin. Never transfer auth sessions between domains.
- sessionStorage.setItem('googleFlow',JSON.stringify(flow))
- const {data,error}=await db.auth.signInWithOAuth({
- provider:'google',
- options:{redirectTo:location.origin+(hi?'/hi.html':'/'),queryParams:{prompt:'select_account'},skipBrowserRedirect:true}
+ const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+ const hashedNonce=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nonce))),v=>v.toString(16).padStart(2,'0')).join('')
+ const id=await loadGoogle()
+ if(!active())return
+ let busy=false
+ id.initialize({
+ client_id:'190484846881-0a4l38ahm1iotoqq8jvopdkahmluk2m3.apps.googleusercontent.com',
+ nonce:hashedNonce,ux_mode:'popup',auto_select:false,use_fedcm_for_button:true,
+ callback:async response=>{
+ if(!active()||busy||!response?.credential)return
+ busy=true
+ host.replaceChildren()
+ state.textContent=t('Verifying Google account…|Google खाते की पुष्टि हो रही है…')
+ try{
+ // Supabase verifies signature, audience and nonce, then creates the session on this origin.
+ const {data,error}=await db.auth.signInWithIdToken({provider:'google',token:response.credential,nonce})
+ if(error||!data.session)throw error||Error('No session')
+ user=data.session.user
+ paint()
+ if(active())done()
+ }catch{notice()}
+ }
  })
- if(error||!data.url)throw error||Error('Missing authorization URL')
- location.assign(data.url)
- }catch{
- sessionStorage.removeItem('googleFlow')
- button.disabled=false
- state.textContent=t('Google sign-in could not start. Try again or use email below.|Google साइन इन शुरू नहीं हुआ। फिर प्रयास करें या ईमेल चुनें।')
- }
- }
+ id.renderButton(host,{theme:'outline',size:'large',text:'signin_with',locale:hi?'hi':'en',width:Math.max(200,Math.min(320,host.clientWidth))})
+ state.textContent=''
+ }catch{notice()}finally{clearTimeout(timer)}
 }
 function login(booking=false,adminMode=false){
  show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('New customer accounts open immediately. Use your own email and a password.|नया ग्राहक खाता तुरंत खुलता है। अपना ईमेल और पासवर्ड डालें।')+'</p><div id="google"></div><small id="googleState" role="status"></small><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
