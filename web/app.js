@@ -32,69 +32,36 @@ async function registerCustomer(dataIn){
  })
  if(!response.ok)return {error:{status:response.status}}
  const {result}=await response.json()
- if(result==='verify')return db.auth.signUp({...dataIn,options:{emailRedirectTo:location.origin+'/'}})
+ if(result==='verify')return db.auth.signUp({...dataIn,options:{emailRedirectTo:location.origin+(hi?'/hi.html':'/')}})
  if(result!=='signin')return {error:{status:503}}
  return db.auth.signInWithPassword(dataIn)
 }
-let googleLibrary
-function loadGoogle(){
- if(window.google?.accounts?.id)return Promise.resolve(window.google.accounts.id)
- return googleLibrary??=new Promise((resolve,reject)=>{
- const script=document.createElement('script')
- script.src='https://accounts.google.com/gsi/client'
- script.async=true
- script.onload=()=>window.google?.accounts?.id?resolve(window.google.accounts.id):reject()
- script.onerror=reject
- document.head.append(script)
- }).catch(e=>{googleLibrary=null;throw e})
-}
-async function mountGoogle(host,state,done,adminMode,booking){
- const production='https://jyotishparamvidya.vercel.app'
- // Google Identity Services accepts this exact HTTPS origin. Keep sessions on
- // that host and transfer only the display language and the public page intent.
- if(location.origin!==production){
- const link=document.createElement('a')
- const next=adminMode?'admin':booking?'book-'+service+'-'+topic:'signin'
- link.href=production+(hi?'/hi.html':'/')+'#'+next
- link.className='googleContinue'
- link.textContent=t('Continue with Google →|Google से आगे बढ़ें →')
- host.replaceChildren(link)
- state.textContent=t('Continue on jyotishparamvidya.vercel.app to choose your Google account.|Google खाता चुनने के लिए jyotishparamvidya.vercel.app पर आगे बढ़ें।')
- return
- }
- const active=()=>host.isConnected&&dialog.open
- const fail=()=>{
- if(!active())return
- state.textContent=t('Google sign-in unavailable. Use email or reopen to retry.|Google साइन इन उपलब्ध नहीं है। ईमेल चुनें या फिर से खोलें।')
- }
- state.textContent=t('Loading Google sign-in…|Google साइन इन लोड हो रहा है…')
- const timer=setTimeout(fail,15000)
- try{
- const nonce=crypto.randomUUID()
- const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nonce))
- const id=await loadGoogle()
- if(!active())return
- id.initialize({
- client_id:'190484846881-0a4l38ahm1iotoqq8jvopdkahmluk2m3.apps.googleusercontent.com',
- nonce:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join(''),
- ux_mode:'popup',auto_select:false,use_fedcm_for_button:true,
- callback:async({credential})=>{
- if(!active()||!credential)return
- host.replaceChildren()
- state.textContent=t('Signing in…|साइन इन हो रहा है…')
- try{
- const {data,error}=await db.auth.signInWithIdToken({provider:'google',token:credential,nonce})
- if(error||!data.session)throw Error()
- user=data.session.user
- paint()
- if(active())done()
- }catch{fail()}
- }
- })
+function mountGoogle(host,state,done,adminMode,booking){
+ const button=document.createElement('button')
+ button.type='button'
+ button.className='googleContinue'
+ button.textContent=t('Continue with Google|Google से साइन इन करें')
+ host.replaceChildren(button)
  state.textContent=''
- id.renderButton(host,{click_listener:()=>{state.textContent=t('Blank Google window? Close it and open this site directly in Chrome, or use email below.|Google की विंडो खाली है? उसे बंद करके साइट सीधे Chrome में खोलें या नीचे ईमेल से साइन इन करें।')},theme:'outline',size:'large',text:'signin_with',locale:hi?'hi':'en',width:Math.min(320,host.clientWidth)})
- setTimeout(()=>{if(active()&&!host.querySelector('iframe')?.getBoundingClientRect().height&&!state.textContent)fail()},10000)
- }catch{fail()}finally{clearTimeout(timer)}
+ button.onclick=async()=>{
+ button.disabled=true
+ state.textContent=t('Connecting to Google…|Google से जुड़ रहे हैं…')
+ const flow={started:Date.now(),adminMode,booking,service,topic}
+ try{
+ // PKCE begins and ends on the same origin. Never transfer auth sessions between domains.
+ sessionStorage.setItem('googleFlow',JSON.stringify(flow))
+ const {data,error}=await db.auth.signInWithOAuth({
+ provider:'google',
+ options:{redirectTo:location.origin+(hi?'/hi.html':'/'),queryParams:{prompt:'select_account'},skipBrowserRedirect:true}
+ })
+ if(error||!data.url)throw error||Error('Missing authorization URL')
+ location.assign(data.url)
+ }catch{
+ sessionStorage.removeItem('googleFlow')
+ button.disabled=false
+ state.textContent=t('Google sign-in could not start. Try again or use email below.|Google साइन इन शुरू नहीं हुआ। फिर प्रयास करें या ईमेल चुनें।')
+ }
+ }
 }
 function login(booking=false,adminMode=false){
  show('<h2>'+t('Register or sign in|पंजीकरण या साइन इन')+'</h2><p>'+t('New customer accounts open immediately. Use your own email and a password.|नया ग्राहक खाता तुरंत खुलता है। अपना ईमेल और पासवर्ड डालें।')+'</p><div id="google"></div><small id="googleState" role="status"></small><form id="auth"><label>'+t('Email|ईमेल')+'<input type=email name=email required autocomplete=email></label><label>'+t('Password · 8+ characters|पासवर्ड · कम से कम ८ अक्षर')+'<input name=password type=password autocomplete=current-password required minlength=8 maxlength=128></label><button class="gold" value="login">'+t('Sign in|साइन इन')+'</button><button class="outline" value="register">'+t('Create account|खाता बनाएँ')+'</button></form><p class="notice" id="msg" role=status></p><button id="preview">'+t('Preview consultation form|परामर्श फ़ॉर्म देखें')+' →</button>')
@@ -120,7 +87,7 @@ function login(booking=false,adminMode=false){
  note.textContent=t('Check the email and code. After five attempts, wait ten minutes.|ईमेल और कोड जाँचें। पाँच प्रयास के बाद दस मिनट रुकें।')
  return
  }
- const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+'/'}})
+ const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+(hi?'/hi.html':'/')}})
  if(error)throw error
  localStorage.setItem('practiceReturn',String(Date.now()))
  note.textContent=t('Check your inbox. Open the link on this device in the same browser.|ईमेल देखें। इसी डिवाइस के इसी ब्राउज़र में लिंक खोलें।')
@@ -246,8 +213,8 @@ paint()
 for(let i=0;i<320;i++){let s=document.createElement('i');s.style.cssText='width:'+(.5+Math.random()*1.6)+'px;aspect-ratio:1;left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;opacity:'+Math.random()*.75+';animation-delay:-'+Math.random()*10+'s';$('#sky').append(s)}
 if(window.config?.url&&config.key){
  const {createClient}=await import('./supabase.js')
- db=createClient(config.url,config.key,{auth:{flowType:'pkce'}})
  const returning=new URLSearchParams(location.search).has('code')||/[?#&]error=/.test(location.href)
+ db=createClient(config.url,config.key,{auth:{flowType:'pkce'}})
  const {data}=await db.auth.getSession();user=data.session?.user;paint()
  let flow
  try{flow=JSON.parse(sessionStorage.googleFlow||'null')}catch{}
@@ -260,7 +227,7 @@ if(window.config?.url&&config.key){
  }else if(returning&&flow&&Date.now()-flow.started<900000){
  if(!user){login(false,flow.adminMode);$('#msg').textContent=t('Sign-in was cancelled or failed. Please retry.|साइन इन रद्द हुआ या विफल रहा। फिर प्रयास करें।')}
  else if(flow.adminMode)desk.admin()
- else if(flow.booking){topic=flow.topic;service=flow.service;form()}
+ else if(flow.booking&&Number.isInteger(flow.topic)&&flow.topic>=0&&flow.topic<areas.length&&Number.isInteger(flow.service)&&flow.service>=0&&flow.service<plans.length){topic=flow.topic;service=flow.service;form()}
  else account()
  }else if(location.hash==='#admin')desk.admin()
  else if(location.hash==='#signin')account()

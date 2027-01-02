@@ -5,7 +5,7 @@ import defaults from './supabase-public.json' with {type:'json'}
 const {SUPABASE_URL:url=defaults.url,SUPABASE_PUBLISHABLE_KEY:key=defaults.key}=process.env
 if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url))throw Error('Invalid project URL')
 if(key && !key.startsWith('sb_publishable_')) throw Error('Only a Supabase publishable key is allowed')
-writeFileSync('dist/config.js',`if(location.hostname==='jyotish1-3b3t.vercel.app'){const target=new URL(location.href);target.hostname='jyotishparamvidya.vercel.app';location.replace(target.href)}
+writeFileSync('dist/config.js',`if(['kundlivichar.com','jyotish1-3b3t.vercel.app','jyotishparamvidya.vercel.app'].includes(location.hostname)){const target=new URL(location.href);target.hostname='www.kundlivichar.com';target.protocol='https:';location.replace(target.href)}
 window.config=`+JSON.stringify({url,key}))
 await build({entryPoints:['@supabase/supabase-js'],bundle:true,platform:'browser',format:'esm',outfile:'dist/supabase.js',minify:true})
 await build({entryPoints:['src/cosmos.js'],bundle:true,format:'esm',splitting:true,outdir:'dist',minify:true,define:{'process.env.NODE_ENV':'"production"'},target:'es2022'})
@@ -48,7 +48,7 @@ for(const language of ['en','hi']){
 
 // Reuse the calculator without the rest of the home page.
 await build({entryPoints:['src/birth.js'],bundle:true,format:'esm',splitting:true,outdir:'dist',minify:true,target:'es2022'})
-const origin='https://jyotishparamvidya.vercel.app'
+const origin='https://www.kundlivichar.com'
 const english='/kundli-vichar.html', hindiPath='/kundli-vichar-hi.html'
 for(const hi of [false,true]){
  const t=(en,hindi)=>hi?hindi:en
